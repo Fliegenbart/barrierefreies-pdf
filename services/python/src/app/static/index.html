@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>voxdrop - PPTX zu PDF/UA</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e4e4e7;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+        .subtitle {
+            color: #a1a1aa;
+            font-size: 1.1rem;
+        }
+        .upload-zone {
+            border: 2px dashed #3f3f46;
+            border-radius: 16px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            background: rgba(255,255,255,0.02);
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #06b6d4;
+            background: rgba(6, 182, 212, 0.05);
+        }
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+        .upload-text {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+        }
+        .upload-hint {
+            color: #71717a;
+            font-size: 0.9rem;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .btn {
+            display: inline-block;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            text-decoration: none;
+        }
+        .btn-primary {
+            background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+        }
+        .btn-secondary {
+            background: #27272a;
+            color: #e4e4e7;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .job-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-top: 2rem;
+            border: 1px solid #3f3f46;
+        }
+        .job-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .job-id {
+            font-family: monospace;
+            color: #a1a1aa;
+            font-size: 0.85rem;
+        }
+        .status {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .status-pending { background: #3f3f46; color: #a1a1aa; }
+        .status-running { background: #1e3a5f; color: #38bdf8; }
+        .status-completed { background: #14532d; color: #4ade80; }
+        .status-failed { background: #7f1d1d; color: #f87171; }
+        .progress-bar {
+            height: 8px;
+            background: #27272a;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+            transition: width 0.3s;
+        }
+        .progress-text {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #a1a1aa;
+        }
+        .actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .hidden { display: none; }
+        .error-msg {
+            background: #7f1d1d;
+            color: #fecaca;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 3rem;
+        }
+        .feature {
+            background: rgba(255,255,255,0.03);
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .feature-icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+        .feature-title { font-weight: 500; margin-bottom: 0.25rem; }
+        .feature-desc { font-size: 0.8rem; color: #71717a; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading { animation: pulse 1.5s infinite; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>voxdrop</h1>
+            <p class="subtitle">PPTX → Barrierefreies PDF/UA</p>
+        </header>
+
+        <div id="uploadSection">
+            <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+                <div class="upload-icon">📄</div>
+                <div class="upload-text">PowerPoint-Datei hierher ziehen</div>
+                <div class="upload-hint">oder klicken zum Auswählen (.pptx)</div>
+            </div>
+            <input type="file" id="fileInput" accept=".pptx">
+        </div>
+
+        <div id="jobSection" class="hidden">
+            <div class="job-card">
+                <div class="job-header">
+                    <span class="job-id" id="jobId">Job ID: -</span>
+                    <span class="status" id="jobStatus">Wartend</span>
+                </div>
+                <div id="fileName" style="margin-bottom: 1rem; font-weight: 500;"></div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+                <div class="progress-text">
+                    <span id="progressPhase">Initialisierung...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div id="errorMsg" class="error-msg hidden"></div>
+                <div class="actions" id="actions">
+                    <button class="btn btn-primary hidden" id="downloadBtn" onclick="downloadPdf()">
+                        📥 PDF herunterladen
+                    </button>
+                    <button class="btn btn-secondary hidden" id="reportBtn" onclick="viewReport()">
+                        📊 Report anzeigen
+                    </button>
+                    <button class="btn btn-secondary" id="newBtn" onclick="resetUpload()">
+                        ➕ Neue Datei
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="features">
+            <div class="feature">
+                <div class="feature-icon">🔒</div>
+                <div class="feature-title">100% Lokal</div>
+                <div class="feature-desc">DSGVO-konform, keine Cloud</div>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">♿</div>
+                <div class="feature-title">PDF/UA</div>
+                <div class="feature-desc">Barrierefreiheit nach Standard</div>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">🤖</div>
+                <div class="feature-title">KI-gestützt</div>
+                <div class="feature-desc">Qwen VLM für Semantik</div>
+            </div>
+            <div class="feature">
+                <div class="feature-icon">✅</div>
+                <div class="feature-title">Validiert</div>
+                <div class="feature-desc">veraPDF Prüfung</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+        let currentJobId = null;
+        let pollInterval = null;
+
+        // Drag & Drop
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+
+        ['dragenter', 'dragover'].forEach(event => {
+            dropZone.addEventListener(event, e => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(event => {
+            dropZone.addEventListener(event, e => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+            });
+        });
+
+        dropZone.addEventListener('drop', e => {
+            const files = e.dataTransfer.files;
+            if (files.length > 0) handleFile(files[0]);
+        });
+
+        fileInput.addEventListener('change', e => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        async function handleFile(file) {
+            if (!file.name.toLowerCase().endsWith('.pptx')) {
+                alert('Bitte nur .pptx Dateien hochladen');
+                return;
+            }
+
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('uploadSection').classList.add('hidden');
+            document.getElementById('jobSection').classList.remove('hidden');
+
+            updateStatus('pending', 'Wartend');
+            updateProgress(0, 'Datei wird hochgeladen...');
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch(`${API_BASE}/convert`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Upload fehlgeschlagen: ${response.status}`);
+                }
+
+                const data = await response.json();
+                currentJobId = data.job_id;
+                document.getElementById('jobId').textContent = `Job: ${currentJobId.substring(0, 12)}...`;
+
+                startPolling();
+
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        function startPolling() {
+            pollInterval = setInterval(pollStatus, 2000);
+            pollStatus();
+        }
+
+        async function pollStatus() {
+            if (!currentJobId) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/jobs/${currentJobId}`);
+                if (!response.ok) throw new Error('Status-Abfrage fehlgeschlagen');
+
+                const job = await response.json();
+
+                updateStatus(job.status, getStatusText(job.status));
+
+                if (job.progress) {
+                    const percent = job.progress.percentage || 0;
+                    const phase = translatePhase(job.progress.phase);
+                    updateProgress(percent, phase);
+                }
+
+                if (job.status === 'completed') {
+                    clearInterval(pollInterval);
+                    document.getElementById('downloadBtn').classList.remove('hidden');
+                    document.getElementById('reportBtn').classList.remove('hidden');
+
+                    if (job.result?.pdfua_compliant) {
+                        updateProgress(100, '✅ PDF/UA konform!');
+                    } else {
+                        updateProgress(100, '⚠️ Fertig (mit Warnungen)');
+                    }
+                }
+
+                if (job.status === 'failed') {
+                    clearInterval(pollInterval);
+                    showError('Konvertierung fehlgeschlagen');
+                }
+
+            } catch (error) {
+                console.error('Polling error:', error);
+            }
+        }
+
+        function updateStatus(status, text) {
+            const el = document.getElementById('jobStatus');
+            el.textContent = text;
+            el.className = `status status-${status}`;
+        }
+
+        function updateProgress(percent, phase) {
+            document.getElementById('progressFill').style.width = `${percent}%`;
+            document.getElementById('progressPercent').textContent = `${Math.round(percent)}%`;
+            document.getElementById('progressPhase').textContent = phase;
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('errorMsg');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            updateStatus('failed', 'Fehler');
+        }
+
+        function getStatusText(status) {
+            const map = {
+                'pending': 'Wartend',
+                'running': 'Verarbeitung...',
+                'completed': 'Fertig',
+                'failed': 'Fehler'
+            };
+            return map[status] || status;
+        }
+
+        function translatePhase(phase) {
+            const map = {
+                'init': 'Initialisierung...',
+                'parsing': 'PPTX wird analysiert...',
+                'rendering': 'Slides werden gerendert...',
+                'ocr': 'Texterkennung (OCR)...',
+                'analysis': 'Layout-Analyse...',
+                'vlm': 'KI-Analyse läuft...',
+                'optimize': 'Optimierung...',
+                'qa': 'Qualitätsprüfung...',
+                'pdfua': 'PDF/UA wird erstellt...',
+                'validate': 'veraPDF Validierung...',
+                'repair': 'Reparatur...',
+                'finalize': 'Abschluss...'
+            };
+            return map[phase] || phase;
+        }
+
+        function downloadPdf() {
+            if (currentJobId) {
+                window.location.href = `${API_BASE}/jobs/${currentJobId}/download`;
+            }
+        }
+
+        function viewReport() {
+            if (currentJobId) {
+                window.open(`${API_BASE}/jobs/${currentJobId}/report?format=html`, '_blank');
+            }
+        }
+
+        function resetUpload() {
+            if (pollInterval) clearInterval(pollInterval);
+            currentJobId = null;
+            document.getElementById('uploadSection').classList.remove('hidden');
+            document.getElementById('jobSection').classList.add('hidden');
+            document.getElementById('downloadBtn').classList.add('hidden');
+            document.getElementById('reportBtn').classList.add('hidden');
+            document.getElementById('errorMsg').classList.add('hidden');
+            document.getElementById('progressFill').style.width = '0%';
+            fileInput.value = '';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# Core
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+click>=8.1.0
+pydantic>=2.5.0
+aiohttp>=3.9.0
+anyio>=4.2.0
+
+# PPTX parsing
+python-pptx>=0.6.23
+
+# OCR
+paddleocr>=2.7.0
+paddlepaddle>=2.6.0  # CPU version
+pytesseract>=0.3.10
+
+# VLM
+torch>=2.1.0
+transformers>=4.37.0
+accelerate>=0.26.0
+bitsandbytes>=0.42.0
+qwen-vl-utils>=0.0.2
+Pillow>=10.2.0
+
+# HTML processing
+beautifulsoup4>=4.12.0
+lxml>=5.1.0
+
+# Utilities
+python-multipart>=0.0.6
+
+# Development
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

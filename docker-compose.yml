@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  python:
+    build:
+      context: ./services/python
+      dockerfile: Dockerfile
+    container_name: voxdrop-python
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persistent model cache
+      - models:/models
+      # Job outputs (persistent)
+      - jobs:/data/jobs
+      - outputs:/data/outputs
+      # tmpfs for ephemeral processing
+      - type: tmpfs
+        target: /dev/shm
+        tmpfs:
+          size: 4G
+    environment:
+      - VD_DEBUG=false
+      - VD_LOG_LEVEL=INFO
+      - VD_SAFE_LOGGING=true
+      - VD_GPU_DEVICE=cuda:0
+      - VD_VLM_MODEL=Qwen/Qwen2.5-VL-7B-Instruct
+      - VD_QUANTIZATION=nf4
+      - VD_OCR_ENGINE=paddleocr
+      - VD_OCR_WORKERS=4
+      - VD_PDFUA_URL=http://java-pdfua:8080
+      - VD_PDFUA_LANG=de
+      - TRANSFORMERS_CACHE=/models/transformers
+      - HF_HOME=/models/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      - java-pdfua
+    networks:
+      - voxdrop-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  java-pdfua:
+    build:
+      context: ./services/java
+      dockerfile: Dockerfile
+    container_name: voxdrop-java-pdfua
+    ports:
+      - "8080:8080"
+    environment:
+      - JAVA_OPTS=-Xmx512m
+    networks:
+      - voxdrop-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  models:
+    driver: local
+  jobs:
+    driver: local
+  outputs:
+    driver: local
+
+networks:
+  voxdrop-net:
+    driver: bridge

@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voxdrop.io/schemas/evidence_pack.json",
+  "title": "EvidencePack",
+  "description": "Combined evidence from PPTX parsing and OCR",
+  "type": "object",
+  "properties": {
+    "slide_num": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_width": {
+      "type": "integer",
+      "description": "Rendered image width in pixels"
+    },
+    "image_height": {
+      "type": "integer",
+      "description": "Rendered image height in pixels"
+    },
+    "pptx_width": {
+      "type": "integer",
+      "description": "PPTX slide width in EMUs"
+    },
+    "pptx_height": {
+      "type": "integer",
+      "description": "PPTX slide height in EMUs"
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "pattern": "^(pptx|ocr)_[0-9]+$"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["pptx", "ocr", "both"]
+          },
+          "text": {
+            "type": "string"
+          },
+          "bbox_px": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[x1, y1, x2, y2] in pixels"
+          },
+          "bbox_n": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[x1, y1, x2, y2] normalized to 0-1000"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "shape_id": {
+            "type": "integer"
+          },
+          "z_order": {
+            "type": "integer"
+          },
+          "is_title": {
+            "type": "boolean"
+          },
+          "is_heading": {
+            "type": "boolean"
+          },
+          "heading_likelihood": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "font_size": {
+            "type": "number"
+          },
+          "bold": {
+            "type": "boolean"
+          }
+        },
+        "required": ["block_id", "source", "text", "bbox_px", "bbox_n", "confidence"]
+      }
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "shape_id": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "cols": {
+            "type": "integer"
+          },
+          "cells": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "charts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "chart_id": {
+            "type": "integer"
+          },
+          "chart_type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array"
+          },
+          "derived_metrics": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "sum": {
+                "type": "number"
+              },
+              "deltas": {
+                "type": "array"
+              }
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Speaker notes"
+    },
+    "style_signals": {
+      "type": "object",
+      "properties": {
+        "likely_title_shape_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "likely_heading_runs": {
+          "type": "array"
+        },
+        "likely_footer_runs": {
+          "type": "array"
+        }
+      }
+    },
+    "text_is_screenshot_like": {
+      "type": "boolean"
+    },
+    "screenshot_text_ratio": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "png_path": {
+      "type": "string"
+    }
+  },
+  "required": ["slide_num", "image_width", "image_height", "blocks"]
+}
