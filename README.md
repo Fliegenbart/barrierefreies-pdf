@@ -141,6 +141,29 @@ Environment variables (set in docker-compose.yml):
 | `report.html` | Processing report (HTML) |
 | `manifest.json` | Job metadata |
 
+## Integration mit voxdrop
+
+Dieser Service kann in das bestehende voxdrop-Projekt integriert werden, um die "PPTX to PDF" Funktion zu aktivieren.
+
+### Schnellintegration
+
+```bash
+# Im voxdrop-Projektverzeichnis:
+git clone https://github.com/Fliegenbart/barrierefreies-pdf.git pdfua-service
+bash pdfua-service/integration/voxdrop/setup.sh
+```
+
+Detaillierte Anleitung: [integration/voxdrop/README.md](integration/voxdrop/README.md)
+
+### Enthaltene Integrationsdateien
+
+| Datei | Beschreibung |
+|-------|--------------|
+| `docker-compose.pdfua.yml` | Docker Compose Overlay |
+| `pptx-routes.ts` | Express.js Backend-Routes |
+| `tools-pptx-component.tsx` | React Frontend-Komponente |
+| `setup.sh` | Automatisches Setup-Skript |
+
 ## Development
 
 ### Run Tests

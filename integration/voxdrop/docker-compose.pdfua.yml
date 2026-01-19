@@ -1,0 +1,98 @@
+# Docker Compose overlay for voxdrop + PDF/UA service integration
+#
+# Usage:
+#   docker-compose -f docker-compose.yml -f integration/docker-compose.pdfua.yml up
+#
+# Or copy this file to your voxdrop project root and run:
+#   docker-compose -f docker-compose.yml -f docker-compose.pdfua.yml up
+
+version: '3.8'
+
+services:
+  # PDF/UA conversion service (Python + GPU)
+  pdfua-service:
+    build:
+      context: ./pdfua-service/services/python
+      dockerfile: Dockerfile
+    container_name: voxdrop-pdfua
+    ports:
+      - "8001:8000"
+    volumes:
+      # Model cache (Qwen2.5-VL weights)
+      - pdfua-models:/models
+      # Job outputs
+      - pdfua-jobs:/data/jobs
+      - pdfua-outputs:/data/outputs
+      # tmpfs for ephemeral DSGVO-compliant processing
+      - type: tmpfs
+        target: /dev/shm
+        tmpfs:
+          size: 4G
+    environment:
+      - VD_DEBUG=false
+      - VD_LOG_LEVEL=INFO
+      - VD_SAFE_LOGGING=true
+      - VD_GPU_DEVICE=cuda:0
+      - VD_VLM_MODEL=Qwen/Qwen2.5-VL-7B-Instruct
+      - VD_QUANTIZATION=nf4
+      - VD_OCR_ENGINE=paddleocr
+      - VD_OCR_WORKERS=4
+      - VD_PDFUA_URL=http://pdfua-java:8080
+      - VD_PDFUA_LANG=de
+      - TRANSFORMERS_CACHE=/models/transformers
+      - HF_HOME=/models/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      - pdfua-java
+    networks:
+      - voxdrop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  # PDF/UA Java service (OpenHTMLtoPDF)
+  pdfua-java:
+    build:
+      context: ./pdfua-service/services/java
+      dockerfile: Dockerfile
+    container_name: voxdrop-pdfua-java
+    expose:
+      - "8080"
+    environment:
+      - JAVA_OPTS=-Xmx512m
+    networks:
+      - voxdrop-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Override for the main voxdrop server to add pdfua-service URL
+  server:
+    environment:
+      - PDFUA_SERVICE_URL=http://pdfua-service:8000
+    depends_on:
+      - pdfua-service
+
+volumes:
+  pdfua-models:
+    driver: local
+  pdfua-jobs:
+    driver: local
+  pdfua-outputs:
+    driver: local
+
+networks:
+  voxdrop-network:
+    external: true
